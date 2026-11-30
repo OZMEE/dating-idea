@@ -8,7 +8,7 @@ from app.api.dependecies import get_current_user, get_room_service
 
 from app.models.auth import UserORM
 
-from app.schemas.errors import RoomAccessDeniedError, RoomNotFoundError
+from app.schemas.errors import RoomAccessDeniedError, RoomNotFoundError, BadRequestError
 from app.schemas.room import CreateRoomRequest, UpdateRoomRequest, RoomOut
 from app.services.room_service import RoomService
 
@@ -75,6 +75,8 @@ def update_room(
         raise HTTPException(status_code=404, detail=str(e))
     except RoomAccessDeniedError as e:
         raise HTTPException(status_code=403, detail=str(e))
+    except BadRequestError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error(f"Unexpected error updating room {room_id}: {e}")
         raise HTTPException(status_code=500, detail="Внутренняя ошибка сервера")
@@ -109,6 +111,8 @@ def close_room(
         raise HTTPException(status_code=404, detail=str(e))
     except RoomAccessDeniedError as e:
         raise HTTPException(status_code=403, detail=str(e))
+    except BadRequestError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error(f"Unexpected error closing room {room_id}: {e}")
         raise HTTPException(status_code=500, detail="Внутренняя ошибка сервера")

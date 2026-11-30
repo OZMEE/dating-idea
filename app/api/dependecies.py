@@ -37,9 +37,17 @@ def get_current_user(
     db: Session = Depends(get_db),
 ) -> UserORM:
     if DEV_MODE:
-        user = UserORM()
-        user.name = "dev_user"
-        print(user)
+        user = db.query(UserORM).filter(UserORM.username == "dev_user").first()
+        if not user:
+            user = UserORM(
+                email="dev_user@example.com",
+                username="dev_user",
+                name="dev_user",
+                password_hash="dev_hash",
+            )
+            db.add(user)
+            db.commit()
+            db.refresh(user)
         return user
     raise NotImplementedError
 

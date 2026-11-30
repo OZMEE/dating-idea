@@ -35,6 +35,9 @@ class RoomRepository:
             .first()
         )
 
+    def count_participants(self, room_id: UUID) -> int:
+        return self.db.query(RoomParticipantORM).filter(RoomParticipantORM.room_id == room_id).count()
+
     def add_room(self, room: RoomORM) -> RoomORM:
         self.db.add(room)
         self.db.flush()

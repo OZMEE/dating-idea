@@ -10,7 +10,12 @@ from app.schemas.room import CreateRoomRequest, UpdateRoomRequest
 from app.models.participant import RoomParticipantORM
 from app.models.room import RoomORM
 from app.repositories.room_repository import RoomRepository
-from app.schemas.errors import RoomNotFoundError, RoomAccessDeniedError
+from app.schemas.errors import (
+    BadRequestError,
+    RoomAccessDeniedError,
+    RoomClosedError,
+    RoomNotFoundError,
+)
 
 class RoomService:
     def __init__(self, db: Session, repo: RoomRepository):
@@ -67,8 +72,18 @@ class RoomService:
             raise RoomNotFoundError("Комната не найдена")
         if room.owner_id != user.id:
             raise RoomAccessDeniedError("Только владелец может изменять комнату")
+        if room.status != "open":
+            raise RoomClosedError("Нельзя изменять закрытую комнату")
 
         update_data = body.model_dump(exclude_unset=True)
+
+        if "limit_participants" in update_data and update_data["limit_participants"] is not None:
+            current_count = self.repo.count_participants(room_id)
+            if update_data["limit_participants"] < current_count:
+                raise BadRequestError(
+                    f"Лимит участников не может быть меньше текущего количества ({current_count})"
+                )
+
         for field, value in update_data.items():
             setattr(room, field, value)
 
@@ -92,6 +107,8 @@ class RoomService:
             raise RoomNotFoundError("Комната не найдена")
         if room.owner_id != user.id:
             raise RoomAccessDeniedError("Только владелец может закрыть комнату")
+        if room.status != "open":
+            raise RoomClosedError("Комната уже закрыта")
 
         room.status = "closed"
         self.db.commit()

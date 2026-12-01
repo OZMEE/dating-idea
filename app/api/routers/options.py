@@ -11,6 +11,7 @@ from app.schemas.errors import (
     OptionNotFoundError,
     RoomAccessDeniedError,
     RoomNotFoundError,
+    RoomClosedError,
 )
 from app.schemas.option import CreateOptionRequest, OptionOut
 from app.services.option_service import OptionService
@@ -36,6 +37,8 @@ def add_option(
         raise HTTPException(status_code=404, detail=str(e))
     except RoomAccessDeniedError as e:
         raise HTTPException(status_code=403, detail=str(e))
+    except RoomClosedError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error(f"Unexpected error adding option to room {room_id}: {e}")
         raise HTTPException(status_code=500, detail="Внутренняя ошибка сервера")
@@ -67,10 +70,12 @@ def delete_option(
 ):
     try:
         svc.delete_option(user, room_id, option_id)
-    except OptionNotFoundError as e:
+    except (OptionNotFoundError, RoomNotFoundError) as e:
         raise HTTPException(status_code=404, detail=str(e))
     except OptionAccessDeniedError as e:
         raise HTTPException(status_code=403, detail=str(e))
+    except RoomClosedError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error(f"Unexpected error deleting option {option_id} in room {room_id}: {e}")
         raise HTTPException(status_code=500, detail="Внутренняя ошибка сервера")

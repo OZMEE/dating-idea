@@ -33,7 +33,7 @@ class SwipeRepository:
         voted_option_ids = (
             self.db.query(VoteORM.option_id)
             .filter(VoteORM.room_participant_id == participant_id)
-            .subquery()
+            .scalar_subquery()
         )
         return (
             self.db.query(OptionORM)

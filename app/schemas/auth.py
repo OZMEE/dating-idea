@@ -1,7 +1,9 @@
 from  datetime import datetime
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator
 from uuid import UUID
+
+ALLOWED_VOTES = {"like", "dislike", "yes", "no"}
 
 class UserResponse(BaseModel):
     id: UUID
@@ -32,14 +34,20 @@ class UserOut(BaseModel):
     username: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CreateVoteRequest(BaseModel):
     option_id: UUID
-    vote: str
+    vote: str = Field(..., description="Значение голоса: like или dislike")
 
+    @field_validator("vote")
+    @classmethod
+    def vote_must_be_valid(cls, value: str) -> str:
+        cleaned = value.strip().lower()
+        if cleaned not in ALLOWED_VOTES:
+            raise ValueError("Недопустимое значение голоса. Используйте 'like' или 'dislike'")
+        return cleaned
 
 class VoteOut(BaseModel):
     id: UUID
@@ -48,9 +56,16 @@ class VoteOut(BaseModel):
     vote: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class JoinRoomRequest(BaseModel):
-    invite_code: str
+    invite_code: str = Field(..., min_length=1, max_length=32, description="Код приглашения в комнату")
+
+    @field_validator("invite_code")
+    @classmethod
+    def invite_code_must_not_be_blank(cls, value: str) -> str:
+        cleaned = value.strip().upper()
+        if not cleaned:
+            raise ValueError("Код приглашения не может быть пустым")
+        return cleaned

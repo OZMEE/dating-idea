@@ -44,7 +44,7 @@ class ParticipantService:
         if not room:
             raise RoomNotFoundError("Комната с таким кодом приглашения не найдена")
 
-        if room.status != "open":
+        if room.is_closed:
             raise RoomClosedError("Комната закрыта для вступления")
 
         already_member = self.repo.get_participant_by_user(room.id, user.id)

@@ -24,7 +24,7 @@ class OptionService:
         room = self.repo.get_room_by_id(room_id)
         if not room:
             raise RoomNotFoundError("Комната не найдена")
-        if room.status != "open":
+        if room.is_closed:
             raise RoomClosedError("Нельзя добавлять варианты в закрытую комнату")
 
         participant = self.repo.get_participant_by_user(room_id, user.id)
@@ -57,7 +57,7 @@ class OptionService:
         room = self.repo.get_room_by_id(room_id)
         if not room:
             raise RoomNotFoundError("Комната не найдена")
-        if room.status != "open":
+        if room.is_closed:
             raise RoomClosedError("Нельзя удалять варианты в закрытой комнате")
         
         option = self.repo.get_option_by_id(room_id, option_id)

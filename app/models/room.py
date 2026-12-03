@@ -45,3 +45,17 @@ class RoomORM(Base):
         DateTime,
         default=lambda: datetime.now(timezone.utc),
     )
+
+    @property
+    def is_closed(self) -> bool:
+        if self.status != "open":
+            return True
+        if self.deadline is not None:
+            deadline_utc = (
+                self.deadline
+                if self.deadline.tzinfo is not None
+                else self.deadline.replace(tzinfo=timezone.utc)
+            )
+            if datetime.now(timezone.utc) >= deadline_utc:
+                return True
+        return False

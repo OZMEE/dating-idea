@@ -44,8 +44,8 @@ class SwipeService:
     def swipe_option(self, user: UserORM, room_id: UUID, body: CreateVoteRequest) -> VoteORM:
         room, participant = self._get_room_and_participant(room_id, user.id)
 
-        if room.status != "open":
-            raise RoomClosedError("Комната закрыта, голосование завершено")
+        if room.is_closed:
+            raise RoomClosedError("Комната закрыта, или срок голосование истёк")
 
         option = self.repo.get_option_by_id(room_id, body.option_id)
         if not option:

@@ -72,7 +72,7 @@ class RoomService:
             raise RoomNotFoundError("Комната не найдена")
         if room.owner_id != user.id:
             raise RoomAccessDeniedError("Только владелец может изменять комнату")
-        if room.status != "open":
+        if room.is_closed:
             raise RoomClosedError("Нельзя изменять закрытую комнату")
 
         update_data = body.model_dump(exclude_unset=True)
@@ -107,7 +107,7 @@ class RoomService:
             raise RoomNotFoundError("Комната не найдена")
         if room.owner_id != user.id:
             raise RoomAccessDeniedError("Только владелец может закрыть комнату")
-        if room.status != "open":
+        if room.is_closed:
             raise RoomClosedError("Комната уже закрыта")
 
         room.status = "closed"

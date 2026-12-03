@@ -1,4 +1,6 @@
 import pytest
+from datetime import datetime, timedelta, timezone
+
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -130,3 +132,23 @@ def sample_option(db_session: Session, open_room: RoomORM, dev_user: UserORM) ->
     db_session.commit()
     db_session.refresh(option)
     return option
+
+@pytest.fixture()
+def expired_room(db_session: Session, dev_user: UserORM) -> RoomORM:
+    room = RoomORM(
+        owner_id=dev_user.id,
+        title="Комната с истёкшим дедлайном",
+        status="open",
+        limit_participants=5,
+        deadline=datetime.now(timezone.utc) - timedelta(hours=1),
+        invite_code="EXP12345",
+    )
+    db_session.add(room)
+    db_session.flush()
+
+    participant = RoomParticipantORM(user_id=dev_user.id, room_id=room.id)
+    db_session.add(participant)
+    db_session.commit()
+    db_session.refresh(room)
+    return room
+

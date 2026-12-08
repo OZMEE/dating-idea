@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [ master, develop ]
+  pull_request:
+    branches: [ master, develop ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Docker Compose v2 уже предустановлен на ubuntu-latest,
+      # но Buildx полезен для кэширования и сборки
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Если проекту нужен .env — создаём его из примера
+      - name: Create .env file
+        run: cp .env.example .env
+
+      # Собираем образы, описанные в docker-compose.yml
+      - name: Build images
+        run: docker compose build
+
+      # Запускаем сервисы в фоне
+      - name: Start services
+        run: docker compose up -d
+
+      # Ждём, пока контейнеры станут healthy (если healthcheck не настроен — просто пауза)
+      - name: Wait for api to be healthy
+        run: |
+          for i in $(seq 1 60); do
+            health=$(docker inspect -f '{{.State.Health.Status}}' dating_ideas 2>/dev/null || echo "unknown")
+            echo "attempt $i: health=$health"
+            [ "$health" = "healthy" ] && exit 0
+            sleep 2
+          done
+          docker compose logs api
+          exit 1
+
+      # Запускаем тесты внутри контейнера приложения.
+      # Замените "app" на имя вашего сервиса в docker-compose.yml
+      - name: Run tests
+        run: docker compose run --rm api pytest -v
+
+      # Если тесты упали — выводим логи контейнеров для отладки
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose logs --tail=200

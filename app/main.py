@@ -26,6 +26,10 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan)
 
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
 app.include_router(auth_router)
 app.include_router(options_router)
 app.include_router(participant_router)

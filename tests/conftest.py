@@ -6,7 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api.dependecies import get_db
+from app.db.session import get_db
 from app.main import app
 from app.models.auth import UserORM
 from app.models.base import Base
@@ -15,35 +15,46 @@ from app.models.participant import RoomParticipantORM
 from app.models.room import RoomORM
 from typing import Generator
 
+TEST_DATABASE_URL = "sqlite:///:memory:"
 
-@pytest.fixture()
-def db_session() -> Generator[Session, None, None]:
-    engine = create_engine(
-        "sqlite:///:memory:",
+test_engine = engine = create_engine(
+        TEST_DATABASE_URL,
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-    Base.metadata.create_all(bind=engine)
-    db = TestingSessionLocal()
+
+TestSessionLocal = sessionmaker(bind=test_engine,
+                                autocommit=False,
+                                autoflush=False,)
+
+def override_get_db() -> Generator[Session, None, None]:
+    """Зависимость FastAPI для тестовой БД."""
+    db = TestSessionLocal()
     try:
         yield db
     finally:
         db.close()
 
+app.dependency_overrides[get_db] = override_get_db
+
+@pytest.fixture(autouse=True)
+def setup_db():
+    Base.metadata.create_all(bind=test_engine)
+    yield
+    Base.metadata.drop_all(bind=test_engine)
 
 @pytest.fixture()
-def client(db_session: Session) -> Generator[TestClient, None, None]:
-    def override_get_db():
-        try:
-            yield db_session
-        finally:
-            pass
+def db_session() -> Generator[Session, None, None]:
+    """Pytest-фикстура с сессией БД."""
+    db = TestSessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
 
-    app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
+@pytest.fixture()
+def client():
+    return TestClient(app)
 
 
 @pytest.fixture()

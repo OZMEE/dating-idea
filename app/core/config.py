@@ -17,3 +17,7 @@ def get_settings() -> Settings:
         DB_PASSWORD=os.environ.get("DB_PASSWORD", "password"),
         DB_NAME=os.environ.get("DB_NAME", "dating-ideas"),
     )
+
+settings = get_settings()
+
+print(settings)

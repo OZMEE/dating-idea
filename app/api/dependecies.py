@@ -1,6 +1,7 @@
 import os
+import uuid
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
@@ -19,6 +20,8 @@ from app.services.participant_service import ParticipantService
 from app.services.result_service import ResultService
 from app.services.room_service import RoomService
 from app.services.swipe_service import SwipeService
+from app.repositories.auth_repository import AuthRepository
+from app.services.vk_auth_service import VKAuthService, decode_access_token
 
 security = HTTPBearer(auto_error=False)
 
@@ -42,7 +45,14 @@ def get_current_user(
             db.commit()
             db.refresh(user)
         return user
-    raise NotImplementedError
+    if not creds:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Требуется авторизация")
+    user_id = decode_access_token(creds.credentials)
+    user = db.query(UserORM).filter(UserORM.id == uuid.UUID(user_id)).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Пользователь не найден")
+    return user
+
 
 def get_room_service(db: Session = Depends(get_db)) -> RoomService:
     return RoomService(db=db, repo=RoomRepository(db))
@@ -62,3 +72,6 @@ def get_swipe_service(db: Session = Depends(get_db)) -> SwipeService:
 
 def get_result_service(db: Session = Depends(get_db)) -> ResultService:
     return ResultService(db=db, repo=ResultRepository(db))
+
+def get_vk_auth_service(db: Session = Depends(get_db)) -> VKAuthService:
+    return VKAuthService(repo=AuthRepository(db))

@@ -69,3 +69,16 @@ class JoinRoomRequest(BaseModel):
         if not cleaned:
             raise ValueError("Код приглашения не может быть пустым")
         return cleaned
+
+class VKAuthRequest(BaseModel):
+    code: str
+    code_verifier: str
+    device_id: str
+    redirect_uri: str | None = None
+
+class VKAuthResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user_id: str
+    name: str
+    vk_id: str

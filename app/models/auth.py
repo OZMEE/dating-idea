@@ -32,10 +32,16 @@ class UserORM(Base):
     )
     password_hash = Column(
         String, 
-        nullable=False
+        nullable=True
     )
     created_at = Column(
         DateTime, 
         default=lambda: datetime.now(timezone.utc)
+    )
+    vk_id = Column(
+        String, 
+        unique=True, 
+        nullable=True, 
+        index=True
     )
 

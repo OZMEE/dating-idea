@@ -1,0 +1,215 @@
+/* История голосований, вишлист и профиль. */
+
+.history-list {
+  display: grid;
+  gap: 9px;
+}
+.history-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 9px 13px;
+  align-items: center;
+  text-align: left;
+  padding: 16px;
+  transition: border-color 0.2s;
+}
+.history-row:hover {
+  border-color: var(--emphasis);
+}
+.history-info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.history-info strong {
+  overflow-wrap: anywhere;
+  font-size: 1.03rem;
+}
+.history-info > span,
+.history-meta {
+  color: var(--muted);
+  font-size: 0.89rem;
+}
+.history-meta {
+  grid-row: 2;
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 14px;
+}
+.history-meta span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.history-row > .badge {
+  grid-row: 1;
+  grid-column: 3;
+}
+
+.segmented {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: #f4eee3;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-bottom: 17px;
+}
+.segmented button {
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  min-height: 40px;
+  padding: 5px 13px;
+  font-size: 0.91rem;
+  font-weight: 650;
+}
+.segmented button[aria-pressed='true'] {
+  background: #e2ecd6;
+  color: var(--ink);
+}
+.wish-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.wish-card {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.wish-card .card-image {
+  aspect-ratio: 1.65;
+}
+.wish-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 15px;
+  min-width: 0;
+}
+.wish-content h2 {
+  font-size: 1.17rem;
+  overflow-wrap: anywhere;
+  margin-bottom: 7px;
+}
+.wish-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 12px;
+}
+.wish-actions .button {
+  flex: 1;
+  padding-inline: 8px;
+}
+
+.profile-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: clamp(17px, 4vw, 32px);
+  background: linear-gradient(116deg, #e6ecda, #fffefb 74%);
+}
+.profile-card h2 {
+  font-size: 1.45rem;
+  overflow-wrap: anywhere;
+}
+.profile-card p {
+  color: var(--muted);
+  margin-top: 4px;
+}
+.taste-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+.taste-card {
+  padding: 19px;
+}
+.taste-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 13px;
+  font-size: 1.04rem;
+}
+.taste-card li + li {
+  margin-top: 12px;
+}
+.taste-card li > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+}
+.taste-card li strong {
+  color: var(--accent);
+}
+.taste-track {
+  height: 8px;
+  border-radius: 10px;
+  background: #e7e1d4;
+  margin-top: 5px;
+  overflow: hidden;
+}
+.taste-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left center;
+  animation: bar-in 0.45s var(--ease) both;
+}
+@keyframes bar-in {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (max-width: 940px) {
+  .wish-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 515px) {
+  .history-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 7px 9px;
+    padding: 10px;
+  }
+  .history-meta {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 0.83rem;
+  }
+  .history-row > .badge {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .history-info > span {
+    font-size: 0.86rem;
+  }
+  .taste-grid,
+  .wish-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wish-card {
+    display: grid;
+    grid-template-columns: minmax(82px, 0.58fr) minmax(0, 1fr);
+  }
+  .wish-card .card-image {
+    aspect-ratio: auto;
+  }
+}

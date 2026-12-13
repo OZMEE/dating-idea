@@ -9,7 +9,9 @@ class UserResponse(BaseModel):
     id: UUID
     username: str
     email: str
+    name: str
     #todo докинуть остальные поля если есть
+    model_config = ConfigDict(from_attributes=True)
 
 class RegisterRequest(BaseModel):
     name: str
@@ -69,3 +71,8 @@ class JoinRoomRequest(BaseModel):
         if not cleaned:
             raise ValueError("Код приглашения не может быть пустым")
         return cleaned
+
+class TokenResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"

@@ -1,6 +1,6 @@
 import os
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
@@ -20,6 +20,9 @@ from app.services.result_service import ResultService
 from app.services.room_service import RoomService
 from app.services.swipe_service import SwipeService
 
+from app.repositories.auth_repository import AuthRepository
+from app.services.auth_service import AuthService, decode_jwt
+
 security = HTTPBearer(auto_error=False)
 
 load_dotenv()  # внедряет переменные из .env в окружение процесса
@@ -29,6 +32,16 @@ def get_current_user(
     creds: HTTPAuthorizationCredentials = Depends(security),
     db: Session = Depends(get_db),
 ) -> UserORM:
+    if creds:
+        user_id = decode_jwt(creds.credentials, expected_type="access")
+        user = db.query(UserORM).filter(UserORM.id == user_id).first()
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Пользователь не найден",
+            )
+        return user
+    
     if DEV_MODE:
         user = db.query(UserORM).filter(UserORM.username == "dev_user").first()
         if not user:
@@ -42,7 +55,10 @@ def get_current_user(
             db.commit()
             db.refresh(user)
         return user
-    raise NotImplementedError
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Требуется авторизация",
+    )
 
 def get_room_service(db: Session = Depends(get_db)) -> RoomService:
     return RoomService(db=db, repo=RoomRepository(db))
@@ -62,3 +78,6 @@ def get_swipe_service(db: Session = Depends(get_db)) -> SwipeService:
 
 def get_result_service(db: Session = Depends(get_db)) -> ResultService:
     return ResultService(db=db, repo=ResultRepository(db))
+
+def get_auth_service(db: Session = Depends(get_db)) -> AuthService:
+    return AuthService(repo=AuthRepository(db))

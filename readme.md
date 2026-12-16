@@ -1,13 +1,20 @@
 
-Для установки необходимых зависимостей в окружение
+## Backend
+Создайте .env файл и скопируйте в него все значения из .env.example
+Для сборки бекенда
 ```
-pip install -r requirements.txt
+docker compose up --build
 ```
 
 Для запуска приложения используйте
-```
-uvicorn app.main:app --reload --reload-exclude ".venv/*" --port 8080
-```
-
-## Swagger
+Swagger находится по ссылке: 
 http://localhost:8080/docs
+
+## Frontend
+
+Чтобы запустить фронтенд:
+```
+cd frontend
+npm install
+npm run dev
+```

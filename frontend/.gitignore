@@ -1,0 +1,11 @@
+/node_modules/
+/dist/
+/.env
+/.env.*
+/.docker-local/
+/Dockerfile*
+/compose*.yaml
+/compose*.yml
+/docker-compose*.yaml
+/docker-compose*.yml
+/.dockerignore

@@ -1,0 +1,205 @@
+/* Колода, жесты и кнопки голосования. */
+
+.deck-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+.deck-progress h2 {
+  font-size: 1.12rem;
+}
+.deck-progress > span {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.swipe-stage {
+  position: relative;
+  z-index: 1;
+}
+.swipe-status {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--muted);
+  text-align: center;
+  pointer-events: none;
+}
+.swipe-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  min-width: 0;
+  overflow: hidden;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  transform: translateX(var(--swipe-x)) rotate(var(--swipe-angle));
+  transition: transform 0.16s var(--ease);
+  animation: card-in 0.24s var(--ease) both;
+}
+.swipe-card[data-dragging] {
+  transition: none;
+}
+.swipe-card:active {
+  cursor: grabbing;
+}
+.swipe-stage:focus-visible {
+  outline-offset: 0;
+}
+.swipe-card .card-image {
+  height: auto;
+  min-height: 238px;
+}
+@keyframes card-in {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.swipe-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 15px 19px 19px;
+  min-height: 86px;
+}
+.swipe-content h3 {
+  font-size: clamp(1.31rem, 3vw, 2rem);
+  letter-spacing: -0.046em;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
+.swipe-content p {
+  font-size: 0.96rem;
+  color: var(--muted);
+  line-height: 1.47;
+  overflow-wrap: anywhere;
+}
+.tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 10px;
+}
+.swipe-stamp {
+  position: absolute;
+  top: 18px;
+  left: 16px;
+  padding: 5px 9px;
+  border: 2px solid currentColor;
+  border-radius: 7px;
+  font-weight: 800;
+  transform: rotate(-8deg);
+  color: #276044;
+  background: #e6f4df;
+}
+.swipe-stamp.negative {
+  color: #963727;
+  background: #fff0ea;
+}
+.swipe-exit-like,
+.swipe-exit-superlike {
+  --exit-x: clamp(90px, 30vw, 260px);
+  --exit-angle: 6deg;
+}
+.swipe-exit-pass,
+.swipe-exit-veto {
+  --exit-x: clamp(-260px, -30vw, -90px);
+  --exit-angle: -6deg;
+}
+.swipe-exit-like,
+.swipe-exit-superlike,
+.swipe-exit-pass,
+.swipe-exit-veto {
+  animation: card-exit var(--swipe-exit-duration) var(--ease) both;
+}
+@keyframes card-exit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--swipe-x) + var(--exit-x)))
+      rotate(calc(var(--swipe-angle) + var(--exit-angle)));
+  }
+}
+.vote-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.vote-actions.simple {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.vote-button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 67px;
+  padding: 6px 2px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--vote-hover, var(--panel));
+  color: var(--vote-color, var(--muted));
+  transition:
+    transform 0.18s var(--ease),
+    border-color 0.18s,
+    background 0.18s;
+}
+.vote-button span {
+  font-size: 0.81rem;
+  font-weight: 640;
+}
+.vote-button:hover:not([aria-disabled='true']) {
+  background: var(--vote-hover, var(--control));
+  border-color: var(--vote-color, var(--muted));
+  transform: translateY(-2px);
+}
+.vote-button.veto {
+  --vote-color: #92332a;
+  --vote-hover: #fff0ea;
+}
+.vote-button.super {
+  --vote-color: #865012;
+  --vote-hover: #fff0d6;
+}
+.vote-button.like {
+  --vote-color: #276044;
+  --vote-hover: #e6f4df;
+}
+
+@media (max-width: 515px) {
+  .swipe-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .swipe-card .card-image {
+    min-height: 0;
+    height: clamp(146px, 43vw, 222px);
+  }
+  .swipe-card .card-image img {
+    object-position: center 32%;
+  }
+  .swipe-content {
+    padding: 11px 13px 14px;
+  }
+  .vote-button span {
+    font-size: 0.74rem;
+  }
+}

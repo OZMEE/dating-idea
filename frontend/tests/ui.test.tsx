@@ -485,7 +485,9 @@ it('scales unsorted taste counts against the highest count in their own category
     ],
   };
   try {
-    await act(async () => root.render(<ProfilePage user={user} tastes={tastes} />));
+    await act(async () =>
+      root.render(<ProfilePage user={user} tastes={tastes} method="vk" signOut={vi.fn()} />),
+    );
     const bars = Array.from(container.querySelectorAll<HTMLElement>('.taste-track span'));
     expect(bars.map((bar) => bar.style.width)).toEqual(['20%', '100%', '100%', '50%']);
   } finally {

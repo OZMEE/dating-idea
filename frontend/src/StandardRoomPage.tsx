@@ -1,6 +1,5 @@
 import { RefreshCw, Settings2, Trophy, UsersRound } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
-import { usesDevelopmentProfile } from './auth';
 import { OptionDialog, RoomSettingsDialog } from './RoomForms';
 import { RoomInvitation, RoomOptions, UnavailableRoom, VoteRecovery, WinnerCard } from './RoomParts';
 import { SwipeDeck } from './SwipeDeck';
@@ -74,8 +73,7 @@ export default function StandardRoomPage({
   const resultTitle = winner ? 'Есть победитель!' : 'Вариант не выбран';
   const result = useResultAnnouncement(finished && winner !== undefined, resultTitle, winner?.title);
 
-  // У тестового профиля нет серверного ID. Право изменять комнату проверяет сервер.
-  const canManage = room.owner_id === user.id || usesDevelopmentProfile(user);
+  const canManage = room.owner_id === user.id;
 
   function showDialog(next: 'option' | 'settings') {
     clearError();

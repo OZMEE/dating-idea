@@ -1,11 +1,19 @@
 import { z } from 'zod';
+import { tokenPairSchema } from './contracts';
 
 const API_PREFIX = '/api/v1';
 const REQUEST_TIMEOUT_MS = 30_000;
 const REQUEST_TIMEOUT_MESSAGE = 'Сервер не ответил вовремя. Попробуйте ещё раз.';
 const CONNECTION_ERROR_MESSAGE = 'Не удалось связаться с сервером. Проверьте подключение и повторите.';
 
-let session: { token: string } | undefined;
+interface ApiSession {
+  token: string;
+  refreshToken?: string;
+  refreshing?: Promise<void>;
+  refreshLimit?: ApiError;
+}
+
+let session: ApiSession | undefined;
 let sessionScope: { retryClock?: ServerClock } = {};
 const expirationListeners = new Set<() => void>();
 
@@ -70,9 +78,9 @@ export function extendRetryLimit(current: ApiError | undefined, error: unknown) 
     : current;
 }
 
-// Храним токен в памяти: при новом запуске мини-приложение получает новую сессию.
-export function setAccessToken(token: string) {
-  session = token ? { token } : undefined;
+// Смена пользователя сбрасывает кэши комнат. Оба токена живут только в памяти вкладки.
+export function setAccessToken(token: string, refreshToken?: string) {
+  session = token ? { token, refreshToken } : undefined;
   sessionScope = {};
 }
 
@@ -158,15 +166,82 @@ export function serverNow(clock: ServerClock, monotonicTime = performance.now())
   return clock.time + Math.max(0, monotonicTime - clock.receivedAt);
 }
 
+// Запросы входа не должны использовать токен предыдущей сессии или сами запускать обновление.
+export async function authRequest<T>(
+  path: '/auth/login' | '/auth/register' | '/auth/me' | '/auth/vk' | '/auth/refresh',
+  schema: z.ZodType<T>,
+  options: RequestOptions,
+  token?: string,
+) {
+  return (await sendRequest(path, schema, options, token)).data;
+}
+
+async function renewTokens(active: ApiSession) {
+  try {
+    const pair = await authRequest('/auth/refresh', tokenPairSchema, {
+      method: 'POST',
+      body: { refresh_token: active.refreshToken },
+    });
+    if (active !== session) return;
+    // Меняем токены без смены пользователя, чтобы сохранить незавершённые действия в комнате.
+    active.token = pair.access_token;
+    active.refreshToken = pair.refresh_token;
+  } catch (error) {
+    if (
+      error instanceof ApiContractError ||
+      (error instanceof ApiError && [400, 401, 403, 422].includes(error.status))
+    ) {
+      expireSession(active);
+    } else {
+      active.refreshLimit = extendRetryLimit(active.refreshLimit, error);
+    }
+    throw error;
+  } finally {
+    active.refreshing = undefined;
+  }
+}
+
 export async function requestWithServerClock<T>(
   path: string,
   schema: z.ZodType<T>,
-  { method = 'GET', body, signal, previousClock }: RequestOptions = {},
+  options: RequestOptions = {},
+): Promise<{ data: T; clock?: ServerClock }> {
+  const active = session;
+  const scope = sessionScope;
+  for (let attempt = 0; ; attempt++) {
+    const token = active?.token;
+    try {
+      return await sendRequest(path, schema, options, token);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 401 || !active || active !== session)
+        throw error;
+      if (!active.refreshToken || attempt > 0) {
+        expireSession(active);
+        throw error;
+      }
+      // Несколько параллельных чтений могут получить 401 одновременно. Запоздалый отказ
+      // по старому токену использует уже обновлённую пару. Отмена чтения не прерывает общий запрос.
+      if (token === active.token) {
+        if (active.refreshLimit && readRetryNotBefore(active.refreshLimit) > performance.now()) {
+          throw active.refreshLimit;
+        }
+        active.refreshing ??= renewTokens(active);
+        await active.refreshing;
+      }
+      assertCurrentSession(scope, options.signal);
+    }
+  }
+}
+
+async function sendRequest<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  { method = 'GET', body, signal, previousClock }: RequestOptions,
+  token?: string,
 ): Promise<{ data: T; clock?: ServerClock }> {
   const headers = new Headers();
-  const requestSession = session;
   const requestScope = sessionScope;
-  if (requestSession) headers.set('Authorization', 'Bearer ' + requestSession.token);
+  if (token) headers.set('Authorization', 'Bearer ' + token);
   if (body !== undefined) headers.set('Content-Type', 'application/json');
   signal?.throwIfAborted();
 
@@ -183,6 +258,7 @@ export async function requestWithServerClock<T>(
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: controller.signal,
         credentials: 'omit',
+        redirect: 'error',
         cache: 'no-store',
       });
     } catch {
@@ -191,7 +267,6 @@ export async function requestWithServerClock<T>(
     }
 
     signal?.throwIfAborted();
-    if (response.status === 401) expireSession(requestSession);
 
     const time = Date.parse(response.headers.get('Date') ?? '');
     const receivedAt = performance.now();

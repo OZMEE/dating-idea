@@ -111,10 +111,24 @@
 
 .profile-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 18px;
   padding: clamp(17px, 4vw, 32px);
   background: linear-gradient(116deg, #e6ecda, #fffefb 74%);
+}
+.profile-card > div {
+  flex: 1 1 135px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.profile-card > .button {
+  margin-left: auto;
+}
+@media (max-width: 520px) {
+  .profile-card > .button {
+    width: 100%;
+  }
 }
 .profile-card h2 {
   font-size: 1.45rem;

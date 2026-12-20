@@ -7,6 +7,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
+import { AccountForm } from './AccountForm';
 import { latestServerClock } from './api';
 import { roomCreationNeedsVerification } from './createRoom';
 import { Home } from './Home';
@@ -56,20 +57,6 @@ function SessionScreen({
   retry: () => void;
   retryBlocked: boolean;
 }) {
-  if (session.status === 'external') {
-    const link = vkAppUrl(invite);
-    return (
-      <Empty icon={<UserRound size={27} />} title="Откройте «Вместе» во ВКонтакте">
-        {link ? (
-          <a className="button primary" href={link}>
-            Открыть во ВКонтакте
-          </a>
-        ) : (
-          <p>Найдите «Вместе» в разделе «Мини-приложения».</p>
-        )}
-      </Empty>
-    );
-  }
   if (session.status === 'expired') {
     const link = vkAppUrl(invite);
     return (
@@ -161,23 +148,36 @@ function AppShell({
 }
 
 export function App() {
-  const { session, retry, retryBlocked } = useSession();
+  const { session, retry, retryBlocked, localAvailable, signOut, enterAccount } = useSession();
   const invite = useRoomInvite();
   if (session.status === 'ready') {
     return (
       <VoteStoreProvider key={session.user.id}>
-        <Workspace user={session.user} />
+        <Workspace user={session.user} method={session.method} signOut={signOut} />
       </VoteStoreProvider>
     );
   }
   return (
     <AppShell>
-      <SessionScreen invite={invite} session={session} retry={retry} retryBlocked={retryBlocked} />
+      {session.status === 'account' ? (
+        <AccountForm
+          invite={invite}
+          expired={session.expired}
+          onSuccess={enterAccount}
+          onLocalLogin={localAvailable && !retryBlocked ? retry : undefined}
+        />
+      ) : (
+        <SessionScreen invite={invite} session={session} retry={retry} retryBlocked={retryBlocked} />
+      )}
     </AppShell>
   );
 }
 
-function Workspace({ user }: { user: Extract<Session, { status: 'ready' }>['user'] }) {
+type WorkspaceProps = Pick<Extract<Session, { status: 'ready' }>, 'user' | 'method'> & {
+  signOut: () => void;
+};
+
+function Workspace({ user, method, signOut }: WorkspaceProps) {
   const [tab, setTab] = useState<Tab>('home');
   const [standardChanges] = useState(createStandardRoomChanges);
   useSyncExternalStore(standardChanges.subscribe, standardChanges.getVersion);
@@ -365,7 +365,7 @@ function Workspace({ user }: { user: Extract<Session, { status: 'ready' }>['user
           )}
           {tab === 'profile' && (
             <>
-              <ProfilePage user={user} tastes={tastes.data} />
+              <ProfilePage user={user} tastes={tastes.data} method={method} signOut={signOut} />
               <ResourceError error={tastes.error} retry={tastes.reload} />
               {gameRoomsEnabled && !tastes.data && !tastes.error && <Loading />}
             </>

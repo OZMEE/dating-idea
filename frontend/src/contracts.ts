@@ -28,6 +28,14 @@ export const profileSchema = z
 
 export const sessionSchema = z.object({ token: identifier, user: profileSchema });
 
+// В develop вход, регистрация и обновление сессии возвращают одну и ту же пару токенов.
+const bearerToken = z.string().regex(/^[A-Za-z0-9._~+/-]+=*$/);
+export const tokenPairSchema = z.object({
+  access_token: bearerToken,
+  refresh_token: bearerToken,
+  token_type: z.literal('bearer').default('bearer'),
+});
+
 const participantSchema = z.object({
   id: identifier,
   name: z.string(),

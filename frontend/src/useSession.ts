@@ -1,45 +1,79 @@
 import { useEffect, useState } from 'react';
-import { errorMessage, readRetryNotBefore, subscribeSessionExpiration } from './api';
-import { authMode, signIn } from './auth';
+import {
+  ApiError,
+  errorMessage,
+  readRetryNotBefore,
+  setAccessToken,
+  subscribeSessionExpiration,
+} from './api';
+import { authMode, signIn, type AuthMethod } from './auth';
 import { scheduleDeadline } from './dates';
 import type { Profile } from './types';
 import { vkProfile } from './vk';
 
 export type Session =
   | { status: 'loading' }
-  | { status: 'external' }
+  | { status: 'account'; expired?: boolean }
   | { status: 'error'; message: string }
   | { status: 'expired' }
-  | { status: 'ready'; user: Profile };
+  | { status: 'ready'; user: Profile; method: AuthMethod };
+
+// Запоминаем только выбор формы входа на localhost. При перезагрузке приглашение
+// не должно автоматически открыться от имени dev_user после смены аккаунта.
+const preferEmailKey = 'vmeste.preferEmail';
+
+function rememberLoginMethod(useEmail: boolean) {
+  if (authMode !== 'local') return;
+  try {
+    if (useEmail) sessionStorage.setItem(preferEmailKey, '1');
+    else sessionStorage.removeItem(preferEmailKey);
+  } catch {
+    // При запрете хранилища выбор действует до перезагрузки вкладки.
+  }
+}
+
+function initialSession(): Session {
+  if (authMode === 'email') return { status: 'account' };
+  if (authMode === 'local') {
+    try {
+      if (sessionStorage.getItem(preferEmailKey)) return { status: 'account' };
+    } catch {
+      // Хранилище вкладки может быть недоступно во встроенном браузере.
+    }
+  }
+  return { status: 'loading' };
+}
 
 export function useSession() {
-  const [session, setSession] = useState<Session>(() => ({
-    status: authMode === 'external' ? 'external' : 'loading',
-  }));
-  const [attempt, setAttempt] = useState(0);
+  const [session, setSession] = useState<Session>(initialSession);
+  const [attempt, setAttempt] = useState(session.status === 'loading' ? 1 : 0);
   const [retryAt, setRetryAt] = useState(0);
+  const [localAvailable, setLocalAvailable] = useState(authMode === 'local');
 
   useEffect(() => {
-    if (authMode === 'external') return;
+    return subscribeSessionExpiration(() => {
+      setAttempt(0);
+      setSession(authMode === 'vk' ? { status: 'expired' } : { status: 'account', expired: true });
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!attempt || authMode === 'email') return;
     const controller = new AbortController();
     const { signal } = controller;
-    const unsubscribe = subscribeSessionExpiration(() => {
-      controller.abort();
-      setSession({ status: 'expired' });
-    });
     const signingIn = signIn(signal);
     const displayProfile = authMode === 'vk' ? vkProfile(signal).catch(() => undefined) : undefined;
     void signingIn
       .then(async (user) => {
         if (signal.aborted) return;
-        setSession({ status: 'ready', user });
+        setSession({ status: 'ready', user, method: authMode });
         // Информация из Bridge только дополняет профиль после подтверждения личности сервером.
         const display = await displayProfile;
         if (!display || signal.aborted) return;
         setSession((current) =>
           current.status === 'ready' && current.user.id === user.id
             ? {
-                status: 'ready',
+                ...current,
                 user: {
                   ...current.user,
                   name: display.name ?? current.user.name,
@@ -54,12 +88,14 @@ export function useSession() {
         const notBefore = readRetryNotBefore(error);
         if (notBefore > performance.now()) setRetryAt(notBefore);
         controller.abort();
+        if (authMode === 'local' && error instanceof ApiError && error.status === 401) {
+          setLocalAvailable(false);
+          setSession({ status: 'account' });
+          return;
+        }
         setSession({ status: 'error', message: errorMessage(error) });
       });
-    return () => {
-      controller.abort();
-      unsubscribe();
-    };
+    return () => controller.abort();
   }, [attempt]);
 
   useEffect(() => {
@@ -72,11 +108,23 @@ export function useSession() {
   }, [retryAt]);
 
   function retry() {
-    // Вход повторяется по действию пользователя. Запрос, получивший 401, автоматически не повторяем.
     if (session.status === 'loading' || performance.now() < retryAt) return;
+    rememberLoginMethod(false);
     setSession({ status: 'loading' });
     setAttempt((value) => value + 1);
   }
 
-  return { session, retry, retryBlocked: retryAt > 0 };
+  function signOut() {
+    setAccessToken('');
+    setAttempt(0);
+    rememberLoginMethod(true);
+    setSession({ status: 'account' });
+  }
+
+  function enterAccount(user: Profile) {
+    rememberLoginMethod(true);
+    setSession({ status: 'ready', user, method: 'email' });
+  }
+
+  return { session, retry, retryBlocked: retryAt > 0, localAvailable, signOut, enterAccount };
 }

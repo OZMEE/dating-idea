@@ -6,6 +6,6 @@ export default defineConfig({
   test: {
     environment: 'happy-dom',
     setupFiles: ['./tests/setup.ts'],
-    env: { VITE_ROOM_API: 'standard' },
+    env: { VITE_ROOM_API: 'standard', VITE_VK_AUTH: '' },
   },
 });

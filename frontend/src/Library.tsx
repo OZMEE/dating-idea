@@ -8,7 +8,7 @@ import {
   UsersRound,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { authMode } from './auth';
+import type { AuthMethod } from './auth';
 import { Avatar, CardImage, CardMeta, dateLabel, Empty, ModeIcon, modeLabel, Notice } from './ui';
 import type { Mode, Profile, RoomSummary, Tastes, Wish } from './types';
 import type { HistoryWinner } from './useHistoryWinners';
@@ -286,20 +286,41 @@ function TasteChart({ mode, entries }: { mode: Mode; entries: Tastes[Mode] }) {
   );
 }
 
-export function ProfilePage({ user, tastes }: { user: Profile; tastes?: Tastes }) {
+export function ProfilePage({
+  user,
+  tastes,
+  method,
+  signOut,
+}: {
+  user: Profile;
+  tastes?: Tastes;
+  method: AuthMethod;
+  signOut: () => void;
+}) {
   const modes: Mode[] = ['cinema', 'places'];
   return (
     <>
       <header className="page-heading">
         <h1 tabIndex={-1}>Профиль</h1>
-        <p>Ваши предпочтения помогают подобрать варианты для следующих игр.</p>
+        {tastes && <p>Ваши предпочтения помогают подобрать варианты для следующих игр.</p>}
       </header>
       <div className="profile-card panel">
         <Avatar user={user} size="large" />
         <div>
           <h2>{user.name}</h2>
-          <p>{authMode === 'local' ? 'Пользователь разработки' : 'Профиль ВКонтакте'}</p>
+          <p>
+            {method === 'local'
+              ? 'Пользователь разработки'
+              : method === 'vk'
+                ? 'Профиль ВКонтакте'
+                : '@' + user.username}
+          </p>
         </div>
+        {method !== 'vk' && (
+          <button type="button" className="button secondary" onClick={signOut}>
+            {method === 'local' ? 'Войти по почте' : 'Выйти'}
+          </button>
+        )}
       </div>
       {tastes && (
         <>

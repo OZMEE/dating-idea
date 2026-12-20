@@ -1,0 +1,72 @@
+/* Вход и регистрация. На узком экране форма остаётся первой над клавиатурой. */
+.account-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(350px, 42%);
+  align-items: center;
+  gap: clamp(32px, 5vw, 72px);
+  max-width: 1030px;
+  margin: clamp(0px, 6vh, 60px) auto 0;
+}
+.account-intro p {
+  font-size: clamp(2.4rem, 4.65vw, 3.75rem);
+  font-weight: 800;
+  letter-spacing: -0.075em;
+  line-height: 1.04;
+  text-align: center;
+}
+.account-art {
+  display: flex;
+  justify-content: center;
+  padding: 38px 0 24px;
+}
+.account-art img {
+  width: 45%;
+  height: auto;
+  padding: 4%;
+  border: 1px solid var(--tile-line);
+  background: var(--tile-bg);
+  border-radius: 12%;
+  transform: rotate(-8deg);
+}
+.account-art .places {
+  margin-left: -5%;
+  transform: translateY(8%) rotate(7deg);
+}
+.account-panel {
+  padding: clamp(20px, 3vw, 34px);
+}
+.account-panel h1 {
+  font-size: clamp(1.7rem, 3vw, 2.15rem);
+  line-height: 1.1;
+  letter-spacing: -0.055em;
+}
+.account-panel p {
+  margin-top: 8px;
+}
+.account-password {
+  position: relative;
+}
+.account-password input {
+  padding-right: 48px;
+}
+.account-password button {
+  position: absolute;
+  bottom: 2px;
+  right: 3px;
+  color: var(--muted);
+}
+.account-panel .text-button {
+  margin-top: 6px;
+  color: var(--emphasis);
+}
+
+@media (max-width: 760px) {
+  .account-layout {
+    display: block;
+    max-width: 440px;
+    margin-top: 0;
+  }
+  .account-intro {
+    display: none;
+  }
+}

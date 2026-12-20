@@ -54,11 +54,16 @@ async function bridgeCall<T>(
   }
 }
 
-export async function vkProfile(signal?: AbortSignal) {
+export async function initVk(signal?: AbortSignal) {
   signal?.throwIfAborted();
   const bridge = await getBridge();
   signal?.throwIfAborted();
   await bridgeCall(bridge.send('VKWebAppInit'), { signal });
+  return bridge;
+}
+
+export async function vkProfile(signal?: AbortSignal) {
+  const bridge = await initVk(signal);
   // После завершения или отмены сессии поздний ответ Init не должен запускать новый запрос Bridge.
   signal?.throwIfAborted();
   const { id, first_name, last_name, photo_100 } = await bridgeCall(bridge.send('VKWebAppGetUserInfo'), {

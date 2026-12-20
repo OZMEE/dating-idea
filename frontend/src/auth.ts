@@ -1,30 +1,59 @@
-import { ApiError, request, setAccessToken } from './api';
-import { profileSchema, sessionSchema } from './contracts';
+import { ApiError, assertCurrentSession, authRequest, currentSessionScope, setAccessToken } from './api';
+import { profileSchema, sessionSchema, tokenPairSchema } from './contracts';
 import type { Profile } from './types';
 import { insideVk, signedParams } from './vk';
 
-const localDev = import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-export const authMode = insideVk ? 'vk' : localDev ? 'local' : 'external';
-const developmentProfile: Profile = {
-  id: '00000000-0000-4000-8000-000000000001',
-  name: 'dev_user',
-  username: 'dev_user',
-  avatar: null,
-};
+const localDev =
+  import.meta.env.DEV && !insideVk && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+// В develop нет проверки подписи запуска. Сам факт открытия во ВКонтакте не удостоверяет личность.
+export const authMode =
+  insideVk && import.meta.env.VITE_VK_AUTH === 'signed' ? 'vk' : localDev ? 'local' : 'email';
+export type AuthMethod = typeof authMode;
 
-export function usesDevelopmentProfile(user: Profile) {
-  return import.meta.env.DEV && authMode === 'local' && user.id === developmentProfile.id;
+export class RegisteredAccountError extends Error {
+  constructor(cause: unknown) {
+    super('Аккаунт создан. Не удалось загрузить профиль. Войдите по почте.', { cause });
+  }
+}
+
+export type AccountCredentials = { email: string; password: string } & (
+  { action: 'login' } | { action: 'register'; name: string; username: string }
+);
+
+export async function signInWithPassword(
+  credentials: AccountCredentials,
+  signal: AbortSignal,
+): Promise<Profile> {
+  const scope = currentSessionScope();
+  const { action, ...body } = credentials;
+  const pair = await authRequest(
+    action === 'register' ? '/auth/register' : '/auth/login',
+    tokenPairSchema,
+    {
+      method: 'POST',
+      body,
+      signal,
+    },
+  );
+  assertCurrentSession(scope, signal);
+  // В режиме разработки запрос без Bearer вернул бы dev_user вместо владельца аккаунта.
+  let user: Profile;
+  try {
+    user = await authRequest('/auth/me', profileSchema, { signal }, pair.access_token);
+  } catch (error) {
+    assertCurrentSession(scope, signal);
+    // Аккаунт уже сохранён на сервере. Повторная регистрация приведёт к ошибке дубликата.
+    if (action === 'register') throw new RegisteredAccountError(error);
+    throw error;
+  }
+  assertCurrentSession(scope, signal);
+  setAccessToken(pair.access_token, pair.refresh_token);
+  return user;
 }
 
 export async function signIn(signal: AbortSignal): Promise<Profile> {
   if (import.meta.env.DEV && authMode === 'local') {
-    try {
-      return await request('/auth/me', profileSchema, { signal });
-    } catch (error) {
-      // Заглушку используем только при недоступном локальном входе. Отказ сервера не подменяем тестовым профилем.
-      if (!(error instanceof ApiError) || ![404, 500, 501].includes(error.status)) throw error;
-      return developmentProfile;
-    }
+    return authRequest('/auth/me', profileSchema, { signal });
   }
 
   if (authMode !== 'vk' || !signedParams.get('sign') || !signedParams.get('vk_user_id')) {
@@ -32,7 +61,7 @@ export async function signIn(signal: AbortSignal): Promise<Profile> {
   }
 
   try {
-    const { token, user } = await request('/auth/vk', sessionSchema, {
+    const { token, user } = await authRequest('/auth/vk', sessionSchema, {
       method: 'POST',
       body: { launch_params: signedParams.toString() },
       signal,

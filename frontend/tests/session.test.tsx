@@ -7,6 +7,8 @@ import { useSession } from '../src/useSession';
 import { vkProfile } from '../src/vk';
 import { deferred } from './deferred';
 
+vi.hoisted(() => vi.stubEnv('VITE_VK_AUTH', 'signed'));
+
 vi.mock('../src/vk', () => ({
   insideVk: true,
   signedParams: new URLSearchParams('vk_user_id=123&sign=fixture-signature'),

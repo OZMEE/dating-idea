@@ -1,7 +1,17 @@
-import { Check, CircleAlert, Copy, ExternalLink, Link2, Plus, Share2, Trash2 } from 'lucide-react';
+import {
+  Check,
+  CircleAlert,
+  Copy,
+  ExternalLink,
+  Link2,
+  Plus,
+  Share2,
+  Trash2,
+  UsersRound,
+} from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import type { Card, Mode } from './types';
-import { CardImage, CardMeta, cardSource, CloseButton, Dialog, Notice } from './ui';
+import type { Card, Mode, User } from './types';
+import { Avatar, CardImage, CardMeta, cardSource, CloseButton, Dialog, Notice } from './ui';
 import { copyInvite, inviteUrl, shareInvite } from './vk';
 import { useRoomAction } from './useRoomAction';
 
@@ -67,6 +77,40 @@ export function VoteRecovery({
         Повторить тот же голос
       </button>
     </div>
+  );
+}
+
+export function RoomMembers({
+  user,
+  ownerId,
+  members,
+}: {
+  user: User;
+  ownerId: string;
+  members?: readonly User[];
+}) {
+  // Пока нет списка участников, известен только свой профиль. По голосам нельзя
+  // определить состав комнаты: в статистику не попадают те, кто ещё не голосовал.
+  const visible = members ?? [user];
+  return (
+    <aside className="panel participants room-members" aria-label="Участники комнаты">
+      <h2>
+        <UsersRound size={21} /> Участники {members && <span>{members.length}</span>}
+      </h2>
+      <ul>
+        {visible.map((member) => (
+          <li key={member.id}>
+            <Avatar user={member} />
+            <div className="participant-name">
+              <strong title={member.name}>{member.name}</strong>
+              <span>{member.id === ownerId ? 'Организатор' : 'Участник'}</span>
+            </div>
+            {member.id === user.id && <span className="badge">Вы</span>}
+          </li>
+        ))}
+      </ul>
+      {!members && <p className="subtle">Полный список участников пока недоступен.</p>}
+    </aside>
   );
 }
 

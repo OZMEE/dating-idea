@@ -59,6 +59,7 @@ const resultsSchema = z.object({
 const voteSchema = z.object({
   option_id: z.string().min(1),
   vote: z.enum(['like', 'dislike', 'yes', 'no']),
+  created_at: utcDateTimeSchema.optional(),
 });
 const standardRoomsSchema = z.array(standardRoomSchema);
 
@@ -254,6 +255,8 @@ export const standardRooms = {
       signal,
       previousClock,
     });
+    // У /me нет гарантированного порядка. Map сохранит порядок от новых свайпов к старым.
+    votes.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
     return new Map(
       votes.map(({ option_id, vote }) => [
         option_id,

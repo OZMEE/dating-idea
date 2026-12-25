@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ApiError, currentSessionScope, latestServerClock, readRetryNotBefore } from './api';
+import {
+  ApiError,
+  currentSessionScope,
+  isRoomUnavailable,
+  latestServerClock,
+  readRetryNotBefore,
+} from './api';
 import { deviceClock, estimatedTimeRemaining, scheduleDeadline, waitForDeadline } from './dates';
-import { loadStandardBoard, type BoardReadOptions } from './standardRoomBoard';
+import { loadStandardBoard, loadStandardCards, type BoardReadOptions } from './standardRoomBoard';
 import {
   createStandardRoomChanges,
   type StandardClosureState,
@@ -22,7 +28,7 @@ const CHECK_STATUS_FIRST = { checkStatusFirst: true };
 
 export function useStandardRoomBoard(
   initial: StandardRoomSnapshot,
-  rememberStandardVotes: (cardIds: Iterable<string>) => ReadonlySet<string>,
+  rememberStandardVotes: NonNullable<BoardReadOptions['rememberVotes']>,
   sharedChanges?: StandardRoomChanges,
 ) {
   const roomId = initial.data.id;
@@ -80,15 +86,39 @@ export function useStandardRoomBoard(
       ),
     [changes, readRoomData, recordRetryLimit, rememberStandardVotes, roomId],
   );
+  const [historyDenied, setHistoryDenied] = useState<{ status: 'unavailable'; error: ApiError }>();
   const {
-    data: board,
+    data: loadedBoard,
     status,
     error,
     reload,
     reloadWith,
     updateAndReload,
   } = useResource(load, true, { opened: initial });
+  const board = historyDenied ?? loadedBoard;
   const reloadStatus = useCallback(() => reloadWith(CHECK_STATUS_FIRST), [reloadWith]);
+  // После завершения комната загружает только итог. Историю читаем по запросу
+  // с той же паузой Retry-After, что и при обновлении колоды.
+  const readSwipeHistory = useCallback(
+    async (signal: AbortSignal) => {
+      try {
+        const cards = await readRoomData(signal, () =>
+          loadStandardCards(roomId, signal, serverClock.current, (retryAt) =>
+            recordRetryLimit(retryAt, signal),
+          ),
+        );
+        signal.throwIfAborted();
+        return { options: cards.options, votes: rememberStandardVotes(cards) };
+      } catch (reason) {
+        // Отзыв доступа относится ко всей комнате, включая уже загруженные итоги.
+        if (!signal.aborted && isRoomUnavailable(reason)) {
+          setHistoryDenied({ status: 'unavailable', error: reason });
+        }
+        throw reason;
+      }
+    },
+    [readRoomData, recordRetryLimit, rememberStandardVotes, roomId],
+  );
   useEffect(() => {
     if (closure === 'checking' && status === 'ready') changes.setClosureState(roomId);
   }, [changes, closure, roomId, status]);
@@ -165,6 +195,7 @@ export function useStandardRoomBoard(
     error,
     reload,
     reloadStatus,
+    readSwipeHistory,
     updateAndReload,
     async writeRoom<T>(send: () => Promise<T>) {
       const limit = limits.write;

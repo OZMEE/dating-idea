@@ -1,5 +1,5 @@
 import { CalendarDays, Star, Tickets, UsersRound, Utensils, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, MouseEvent, ReactNode, RefObject } from 'react';
 import type { Card, Mode, User } from './types';
 
@@ -93,11 +93,12 @@ export function Dialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const pressedBackdrop = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
     // Поле получает фокус только после того, как браузер откроет диалог.
     initialFocus?.current?.focus();
+    // Закрываем до удаления из DOM, чтобы браузер вернул фокус кнопке, открывшей окно.
     return () => dialog?.close();
   }, [initialFocus]);
   return (

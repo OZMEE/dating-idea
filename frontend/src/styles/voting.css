@@ -1,5 +1,94 @@
 /* Колода, жесты и кнопки голосования. */
 
+.swipe-history h2,
+.swipe-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.swipe-history h2 svg {
+  color: var(--emphasis);
+}
+.swipe-history-filters {
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  margin: 20px 0 10px;
+  background: var(--control);
+  border-radius: 13px;
+}
+.swipe-history-filters button {
+  flex: 1 0 auto;
+  border: none;
+  border-radius: 10px;
+  min-height: 40px;
+  padding: 0 5px;
+  background: transparent;
+  font-size: 0.86rem;
+  color: var(--muted);
+  font-weight: 700;
+  transition: background 0.18s var(--ease);
+}
+.swipe-history-filters button[aria-pressed='true'] {
+  color: var(--emphasis);
+  background: var(--panel);
+  box-shadow: 0 1px 3px #3327191c;
+}
+.swipe-history-filters span {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  margin-left: 2px;
+}
+.swipe-history-list {
+  max-height: min(52dvh, 430px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.swipe-history-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding-block: 14px;
+  overflow-wrap: anywhere;
+}
+.swipe-history-list li + li {
+  border-top: 1px solid var(--line);
+}
+.swipe-history-list p {
+  font-size: 0.88rem;
+  margin-top: 3px;
+}
+.swipe-choice {
+  gap: 5px;
+  font-size: 0.8rem;
+  font-weight: 740;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: #fce6df;
+  color: #983d2c;
+}
+.swipe-choice.like {
+  background: #e6eed7;
+  color: var(--emphasis);
+}
+.swipe-history-error,
+.swipe-history-empty {
+  margin-top: 18px;
+}
+.swipe-history-error {
+  display: grid;
+  gap: 10px;
+}
+@media (max-width: 390px) {
+  .swipe-history-filters button {
+    display: grid;
+    justify-items: center;
+    padding-block: 5px;
+    font-size: 0.8rem;
+  }
+}
+
 .deck-progress {
   display: flex;
   align-items: center;

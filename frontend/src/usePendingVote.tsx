@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 import { writeOutcomeUncertain } from './api';
+import type { StandardCards } from './standardRoomBoard';
+import type { StandardVote } from './standardRooms';
 import type { Vote } from './types';
 import type { RoomActionResult } from './useRoomAction';
 
@@ -27,14 +29,49 @@ interface VoteRequest<Context> {
   write: (context: Context) => Promise<'written' | 'verified' | 'skipped'>;
 }
 
+function reconcileStandardVotes(
+  previous: StandardCards['votes'] | undefined,
+  { options, votes }: StandardCards,
+) {
+  if (!previous || !options.some(({ id }) => previous.has(id) && !votes.has(id))) return votes;
+
+  // При неполном /me сохраняем порядок известных свайпов. Новые ставим в начало,
+  // а для изменённых берём выбор сервера. Удалённые варианты из кэша не возвращаем.
+  const available = new Set(options.map(({ id }) => id));
+  const merged = new Map<string, StandardVote>();
+  for (const [id, choice] of votes) {
+    if (!previous.has(id)) merged.set(id, choice);
+  }
+  for (const [id, choice] of previous) {
+    if (votes.has(id) || available.has(id)) merged.set(id, votes.get(id) ?? choice);
+  }
+  return merged;
+}
+
 function createVoteStore() {
   const records = new Map<string, PendingVote>();
   const listeners = new Map<string, Set<() => void>>();
   const confirmedSwipes = new Map<string, { cards: Set<string>; superlikeUsed: boolean }>();
+  const standardVotes = new Map<string, StandardCards['votes']>();
   const confirmedBattles = new Map<string, Map<number, string>>();
   return {
     get: (key: string) => records.get(key),
     getConfirmedSwipes: (key: string) => confirmedSwipes.get(key),
+    hasStandardVote: (key: string, id: string) => standardVotes.get(key)?.has(id),
+    forgetStandardVotes: (key: string) => standardVotes.delete(key),
+    rememberStandardChoice(key: string, id: string, choice: StandardVote) {
+      // PATCH уже принят. Следующий /me может ещё не содержать новый голос.
+      const latest = new Map<string, StandardVote>([[id, choice]]);
+      standardVotes.get(key)?.forEach((value, otherId) => {
+        if (otherId !== id) latest.set(otherId, value);
+      });
+      standardVotes.set(key, latest);
+    },
+    rememberStandardVotes(key: string, cards: StandardCards) {
+      const confirmed = reconcileStandardVotes(standardVotes.get(key), cards);
+      standardVotes.set(key, confirmed);
+      return confirmed;
+    },
     getBattleChoice: (key: string, round: number) => confirmedBattles.get(key)?.get(round),
     rememberBattleChoice(key: string, round: number, cardId: string) {
       const rounds = confirmedBattles.get(key) ?? new Map<number, string>();
@@ -43,7 +80,7 @@ function createVoteStore() {
     },
     rememberSwipes(key: string, cardIds: Iterable<string>, superlikeUsed = false): ReadonlySet<string> {
       const saved = confirmedSwipes.get(key) ?? { cards: new Set<string>(), superlikeUsed: false };
-      // Принятые голоса храним в пределах сессии. При входе колода или /me могут вернуть старые данные.
+      // В игровом режиме достаточно знать, какие карточки уже прошли и потрачен ли суперлайк.
       for (const cardId of cardIds) saved.cards.add(cardId);
       if (superlikeUsed) saved.superlikeUsed = true;
       if (saved.cards.size || saved.superlikeUsed) confirmedSwipes.set(key, saved);
@@ -106,9 +143,10 @@ export function usePendingVote(kind: 'standard' | 'game', roomId: string, scope 
     [key, store],
   );
   const rememberStandardVotes = useCallback(
-    (cardIds: Iterable<string>) => store.rememberSwipes(key, cardIds),
+    (cards: StandardCards) => store.rememberStandardVotes(key, cards),
     [key, store],
   );
+  const forgetStandardVotes = useCallback(() => store.forgetStandardVotes(key), [key, store]);
   const rememberBattleChoice = useCallback(
     (round: number, cardId: string) => store.rememberBattleChoice(key, round, cardId),
     [key, store],
@@ -127,6 +165,7 @@ export function usePendingVote(kind: 'standard' | 'game', roomId: string, scope 
     if (!retry && selection.kind === 'swipe') {
       const confirmed = store.getConfirmedSwipes(key);
       if (
+        store.hasStandardVote(key, selection.cardId) ||
         confirmed?.cards.has(selection.cardId) ||
         (confirmed?.superlikeUsed && selection.value === 'superlike')
       ) {
@@ -166,7 +205,12 @@ export function usePendingVote(kind: 'standard' | 'game', roomId: string, scope 
       // Запись может завершиться после выхода или смены раунда. Подтверждение хранится отдельно от статуса запроса.
       if (outcome !== 'skipped') {
         if (selection.kind === 'swipe') {
-          store.rememberSwipes(key, [selection.cardId], selection.value === 'superlike');
+          const { cardId, value } = selection;
+          if (kind === 'standard' && (value === 'like' || value === 'pass')) {
+            store.rememberStandardChoice(key, cardId, value);
+          } else {
+            store.rememberSwipes(key, [cardId], value === 'superlike');
+          }
         } else {
           store.rememberBattleChoice(key, selection.round, selection.cardId);
         }
@@ -187,6 +231,7 @@ export function usePendingVote(kind: 'standard' | 'game', roomId: string, scope 
     rememberUsedSuperlike,
     acknowledge,
     rememberStandardVotes,
+    forgetStandardVotes,
     submit,
   };
 }

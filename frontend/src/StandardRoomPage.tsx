@@ -1,8 +1,16 @@
-import { RefreshCw, Settings2, Trophy, UsersRound } from 'lucide-react';
+import { History, RefreshCw, Settings2, Trophy, UsersRound } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { OptionDialog, RoomSettingsDialog } from './RoomForms';
-import { RoomInvitation, RoomOptions, UnavailableRoom, VoteRecovery, WinnerCard } from './RoomParts';
+import {
+  RoomInvitation,
+  RoomMembers,
+  RoomOptions,
+  UnavailableRoom,
+  VoteRecovery,
+  WinnerCard,
+} from './RoomParts';
 import { SwipeDeck } from './SwipeDeck';
+import { SwipeHistoryDialog } from './SwipeHistoryDialog';
 import type { StandardRoomChanges } from './standardRoomChanges';
 import type { StandardResultsReader } from './standardResultsReader';
 import type { StandardRoomSnapshot } from './standardRooms';
@@ -32,7 +40,7 @@ export default function StandardRoomPage({
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const winnerTitleId = useId();
-  const [dialog, setDialog] = useState<'option' | 'settings'>();
+  const [dialog, setDialog] = useState<'option' | 'settings' | 'swipes'>();
   const {
     room,
     board,
@@ -55,6 +63,7 @@ export default function StandardRoomPage({
     retrying,
     clearError,
     refresh,
+    readSwipeHistory,
     addOption,
     optionNeedsVerification,
     updateTitle,
@@ -92,7 +101,7 @@ export default function StandardRoomPage({
 
   return (
     <>
-      <header className="room-heading">
+      <header className="room-heading standard-room-heading">
         <div className="room-heading-copy">
           <div className="room-kicker">
             <span className="mini-mode">
@@ -111,16 +120,31 @@ export default function StandardRoomPage({
           </div>
         </div>
         <div className="lobby-actions">
-          <button className="button secondary" disabled={busy || refreshing} onClick={refresh}>
-            <RefreshCw size={18} /> {refreshing ? 'Обновляем…' : 'Обновить'}
+          <button
+            className="button secondary room-tool"
+            disabled={busy || refreshing}
+            onClick={refresh}
+            title="Обновить"
+          >
+            <RefreshCw size={18} /> <span>{refreshing ? 'Обновляем…' : 'Обновить'}</span>
+          </button>
+          <button
+            type="button"
+            className="button secondary my-swipes"
+            aria-haspopup="dialog"
+            disabled={actionsBusy || (open && refreshing)}
+            onClick={() => setDialog('swipes')}
+          >
+            <History size={18} /> Мои свайпы
           </button>
           {open && canManage && (
             <button
-              className="button secondary"
+              className="button secondary room-tool"
+              title="Настройки"
               disabled={actionsBusy}
               onClick={() => showDialog('settings')}
             >
-              <Settings2 size={18} /> Настройки
+              <Settings2 size={18} /> <span>Настройки</span>
             </button>
           )}
         </div>
@@ -206,22 +230,32 @@ export default function StandardRoomPage({
               />
             )}
         </div>
-        {open && !checkingRoom && (
-          <RoomInvitation code={room.invite_code} mode={null}>
-            {canManage && (
-              <div className="start-area">
-                <button
-                  className="button secondary wide"
-                  disabled={busy}
-                  onClick={() => void closeRoom()}
-                >
-                  Завершить голосование
-                </button>
-              </div>
-            )}
-          </RoomInvitation>
-        )}
+        <div className="room-sidebar">
+          <RoomMembers user={user} ownerId={room.owner_id} />
+          {open && !checkingRoom && (
+            <RoomInvitation code={room.invite_code} mode={null}>
+              {canManage && (
+                <div className="start-area">
+                  <button
+                    className="button secondary wide"
+                    disabled={busy}
+                    onClick={() => void closeRoom()}
+                  >
+                    Завершить голосование
+                  </button>
+                </div>
+              )}
+            </RoomInvitation>
+          )}
+        </div>
       </div>
+      {dialog === 'swipes' && (
+        <SwipeHistoryDialog
+          current={open && board?.status === 'open' && !readError ? board : undefined}
+          load={readSwipeHistory}
+          onClose={closeDialog}
+        />
+      )}
       {open && dialog === 'option' && (
         <OptionDialog
           busy={busy}

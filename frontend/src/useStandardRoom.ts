@@ -43,13 +43,15 @@ export function useStandardRoom({
 }) {
   const roomId = initial.data.id;
   const [reader] = useState(() => resultsReader ?? createStandardResultsReader());
-  const { pendingVote, acknowledge, rememberStandardVotes, submit } = usePendingVote('standard', roomId);
+  const { pendingVote, acknowledge, rememberStandardVotes, forgetStandardVotes, submit } =
+    usePendingVote('standard', roomId);
   const {
     board,
     observedRoom,
     clock,
     readClock,
     readVotesForRetry,
+    readSwipeHistory,
     readRoomForRetry,
     awaitingDeadline,
     status,
@@ -72,7 +74,7 @@ export function useStandardRoom({
   const recoveryVote = retrying || unconfirmedVote ? pendingVote?.selection : undefined;
   const savedChoice =
     recoveryVote?.kind === 'swipe' && board?.status === 'open'
-      ? board.votes.get(recoveryVote.cardId)
+      ? board.serverVotes.get(recoveryVote.cardId)
       : undefined;
   const voteConflict =
     recoveryVote?.kind === 'swipe' && savedChoice !== undefined && savedChoice !== recoveryVote.value;
@@ -141,8 +143,10 @@ export function useStandardRoom({
   }, [finished, onWinner, results.data, results.status, roomId]);
 
   useEffect(() => {
-    if (unavailableConfirmed) onUnavailable?.(roomId);
-  }, [onUnavailable, roomId, unavailableConfirmed]);
+    if (!unavailableConfirmed) return;
+    forgetStandardVotes();
+    onUnavailable?.(roomId);
+  }, [forgetStandardVotes, onUnavailable, roomId, unavailableConfirmed]);
 
   useEffect(() => {
     if (status === 'ready') setCheckingAccess(false);
@@ -170,7 +174,7 @@ export function useStandardRoom({
     if (
       board?.status !== 'open' ||
       !board.options.some(({ id }) => id === selection.cardId) ||
-      (selection.kind === 'swipe' && board.votes.get(selection.cardId) === selection.value)
+      (selection.kind === 'swipe' && board.serverVotes.get(selection.cardId) === selection.value)
     ) {
       acknowledge(unconfirmedVote);
       clearError('vote');
@@ -317,6 +321,7 @@ export function useStandardRoom({
     clearError,
     // При ручном обновлении проверяем закрытие до загрузки колоды и сразу показываем итоги.
     refresh: finished ? reloadResults : reloadStatus,
+    readSwipeHistory,
     addOption,
     optionNeedsVerification: (option: CustomOption) =>
       standardOptionSaver.needsVerification(room.id, option),

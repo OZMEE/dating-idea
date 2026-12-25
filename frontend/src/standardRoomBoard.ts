@@ -23,6 +23,7 @@ type Board =
       options: Card[];
       deck: Card[];
       votes: ReadonlyMap<string, StandardVote>;
+      serverVotes: ReadonlyMap<string, StandardVote>;
     }
   | { status: 'finished'; room: StandardRoom }
   | { status: 'unavailable'; error: ApiError };
@@ -33,7 +34,7 @@ export interface BoardReadOptions {
   previousClock?: ServerClock;
   onRoomRead?: (snapshot: StandardRoomSnapshot) => void;
   onRetryLimit?: (retryAt: number) => void;
-  rememberVotes?: (cardIds: Iterable<string>) => ReadonlySet<string>;
+  rememberVotes?: (cards: StandardCards) => ReadonlyMap<string, StandardVote>;
   reconcileRoom?: (room: StandardRoom) => StandardRoom;
   reconcileOptions?: (options: Card[]) => Card[];
 }
@@ -58,7 +59,9 @@ function readCardData<T>(request: Promise<T>, onRetryLimit?: BoardReadOptions['o
   );
 }
 
-async function loadCards(
+export type StandardCards = Awaited<ReturnType<typeof loadStandardCards>>;
+
+export async function loadStandardCards(
   id: string,
   signal: AbortSignal,
   clock?: ServerClock,
@@ -106,7 +109,7 @@ export async function loadStandardBoard(
       onRoomRead?.({ data: initial.data, clock: initialClock });
     }
 
-    const content = await loadCards(id, signal, initialClock, onRetryLimit).then(
+    const content = await loadStandardCards(id, signal, initialClock, onRetryLimit).then(
       (cards) => cards,
       (error: unknown) => ({ error }),
     );
@@ -131,12 +134,12 @@ export async function loadStandardBoard(
     // Завершение подтверждается статусом комнаты или временем сервера. Оценка устройства только запускает сверку.
     if (observeStandardRoom(room, clock, scope)) return { status: 'finished', room };
     if ('error' in content) throw content.error;
-    // Учитываем историю только при построении колоды. Для проверки потерянного PATCH сохраняем ответ /me.
-    const { votes } = content;
+    // У колоды и истории один набор подтверждённых голосов. Потерянный PATCH сверяем только с /me.
+    const serverVotes = content.votes;
     const options = reconcileOptions?.(content.options) ?? content.options;
-    const voted = rememberVotes?.(votes.keys()) ?? votes;
-    const deck = options.filter(({ id }) => !voted.has(id));
-    return { status: 'open', room, clock, options, deck, votes };
+    const votes = rememberVotes?.({ options, votes: serverVotes }) ?? serverVotes;
+    const deck = options.filter(({ id }) => !votes.has(id));
+    return { status: 'open', room, clock, options, deck, votes, serverVotes };
   } catch (error) {
     if (isRoomUnavailable(error)) return { status: 'unavailable', error };
     throw error;

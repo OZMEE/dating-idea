@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.models.auth import UserORM
+from app.repositories.participant_repository import ParticipantRepository
 from app.schemas.room import CreateRoomRequest, UpdateRoomRequest
 from app.models.participant import RoomParticipantORM
 from app.models.room import RoomORM
@@ -18,7 +19,7 @@ from app.schemas.errors import (
 )
 
 class RoomService:
-    def __init__(self, db: Session, repo: RoomRepository):
+    def __init__(self, db: Session, repo: RoomRepository, repo_participant: ParticipantRepository):
         self.db = db
         self.repo = repo
 

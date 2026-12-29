@@ -47,6 +47,23 @@ def remove_participant(
         logger.error(f"Unexpected error removing participant {participant_id} from room {room_id}: {e}")
         raise HTTPException(status_code=500, detail="Внутренняя ошибка сервера")
 
+@participant_router.get("/{room_id}/participants/", status_code=200, description="Получить всех пользователей")
+def get_all_participant_by_room_id(
+    room_id: UUID,
+    svc: ParticipantService = Depends(get_participant_service)
+):
+    try:
+        participants = svc.get_all_participants(room_id)
+        return {"participants": participants}
+    except (RoomNotFoundError, ParticipantNotFoundError) as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except RoomAccessDeniedError as e:
+        raise HTTPException(status_code=403, detail=str(e))
+    except OwnerRemovalError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Unexpected error get all participants in room; room_id={room_id}: {e}")
+        raise HTTPException(status_code=500, detail="Внутренняя ошибка сервера")
 
 @participant_router.post("/participants/join", response_model=RoomOut, description="Добавить пользователя в комнату по invite_code")
 def join_room(

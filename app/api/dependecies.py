@@ -61,11 +61,11 @@ def get_current_user(
     )
 
 def get_room_service(db: Session = Depends(get_db)) -> RoomService:
-    return RoomService(db=db, repo=RoomRepository(db))
+    return RoomService(db=db, repo=RoomRepository(db), repo_participant=ParticipantRepository(db))
 
 
 def get_participant_service(db: Session = Depends(get_db)) -> ParticipantService:
-    return ParticipantService(db=db, repo=ParticipantRepository(db))
+    return ParticipantService(db=db, repo=ParticipantRepository(db), repo_auth=AuthRepository(db))
 
 
 def get_option_service(db: Session = Depends(get_db)) -> OptionService:

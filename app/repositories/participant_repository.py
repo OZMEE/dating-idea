@@ -1,6 +1,7 @@
-from typing import Optional
+from typing import Optional, List
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.participant import RoomParticipantORM
@@ -36,6 +37,9 @@ class ParticipantRepository:
             )
             .first()
         )
+
+    def get_participants_by_room_id(self, room_id: UUID) -> List[RoomParticipantORM]:
+        return self.db.query(RoomParticipantORM).filter(RoomParticipantORM.room_id == room_id).all()
 
     def count_participants(self, room_id: UUID) -> int:
         return self.db.query(RoomParticipantORM).filter(RoomParticipantORM.room_id == room_id).count()

@@ -23,6 +23,41 @@ def test_join_room_success(client: TestClient, db_session: Session, second_user:
     assert response.status_code == 200
     assert response.json()["id"] == str(room.id)
 
+def test_get_all_participant_by_room_id_success(client: TestClient, db_session: Session, second_user: UserORM):
+    name = "ruslan"
+    username = "testoviy username"
+    email = "asd@mail.ru"
+    password_hash = "hash"
+
+    room = RoomORM(
+        owner_id=second_user.id,
+        title="Чужая комната",
+        status="open",
+        limit_participants=5,
+        invite_code="JOIN7777",
+    )
+    db_session.add(room)
+    db_session.flush()
+    db_session.add(RoomParticipantORM(user_id=second_user.id, room_id=room.id))
+
+
+    user = UserORM(
+        name=name,
+        username=username,
+        email=email,
+        password_hash=password_hash,
+    )
+    db_session.add(user)
+    db_session.flush()
+
+    db_session.add(RoomParticipantORM(user_id=user.id, room_id=room.id))
+    db_session.commit()
+
+    response = client.get(f"/api/v1/rooms/{room.id}/participants")
+    assert response.status_code == 200
+    assert len(response.json()["participants"]) == 2
+    assert name, second_user.name in (response.json()["participants"][0]["user_name"])
+
 
 def test_join_room_already_member(client: TestClient, open_room: RoomORM):
     response = client.post("/api/v1/rooms/participants/join", json={"invite_code": open_room.invite_code})

@@ -1,9 +1,12 @@
+from typing import List
+
 from sqlalchemy.orm import Session
 from uuid import UUID
 
 from app.models.auth import UserORM
 from app.models.participant import RoomParticipantORM
 from app.models.room import RoomORM
+from app.repositories.auth_repository import AuthRepository
 from app.repositories.participant_repository import ParticipantRepository
 from app.schemas.auth import JoinRoomRequest
 from app.schemas.errors import (
@@ -13,13 +16,16 @@ from app.schemas.errors import (
     RoomAccessDeniedError,
     RoomClosedError,
     RoomFullError,
-    RoomNotFoundError,
+    RoomNotFoundError, NotFoundError,
 )
+from app.schemas.participant import ParticipantDto
+
 
 class ParticipantService:
-    def __init__(self, db: Session, repo: ParticipantRepository):
+    def __init__(self, db: Session, repo: ParticipantRepository, repo_auth: AuthRepository):
         self.db = db
         self.repo = repo
+        self.repoAuth = repo_auth
 
     def remove_participant(self, user: UserORM, room_id: UUID, participant_id: UUID) -> None:
         room = self.repo.get_room_by_id(room_id)
@@ -38,6 +44,24 @@ class ParticipantService:
 
         self.repo.delete_participant(participant)
         self.db.commit()
+
+    def get_all_participants(self, room_id: UUID) -> List[ParticipantDto]:
+        participants_orm = self.repo.get_participants_by_room_id(room_id)
+        if not participants_orm:
+            raise RoomNotFoundError("Комната с таким id не найдена")
+
+        res: List[ParticipantDto] = []
+        #todo: заменить сингл запрос на батчовый в случае необходимости оптимизации
+        for participant in participants_orm:
+            user = self.repoAuth.get_by_id(participant.user_id)
+            if not user:
+                raise NotFoundError("Один из пользователей комнаты не найден")
+            dto = ParticipantDto()
+            dto.user_name = user.name
+            dto.room_id = room_id
+            dto.joined_at = participant.joined_at
+            res.append(dto)
+        return res
 
     def join_room(self, user: UserORM, body: JoinRoomRequest) -> RoomORM:
         room = self.repo.get_room_by_invite_code(body.invite_code)
